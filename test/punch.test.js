@@ -121,7 +121,8 @@ test('Move Set: stored zip with Song.abl, 4 tracks × 8 slots, beats, no same-pi
   const song = buildSong({ bpm: 128, key: 9, scale: 'phrygian', bars: 8, parts: [null, { name: 'Lead', color: 14, notes: [{ p: 69, s: 0, d: 4, v: 100 }, { p: 69, s: 2, d: 2, v: 90 }] }, { name: 'Pad', color: 6, notes: [] }, { name: 'Bass', color: 1, notes: [{ p: 33, s: 6, d: 2, v: 100 }] }] }, devices);
   assert.equal(song.tracks.length, 4); assert.ok(song.tracks.every(t => t.clipSlots.length === 8 && t.devices.length));
   assert.equal(song.scenes.length, 8); assert.equal(song.scale, 'Phrygian'); assert.equal(song.rootNote, 9);
-  assert.equal(song.tracks[0].name, 'Drums'); assert.ok(song.tracks[0].clipSlots.every(c => c.clip === null));
+  assert.equal(song.tracks[0].name, 'Drums'); assert.ok(song.tracks[0].clipSlots.every(c => c.clip === null && c.hasStop === false)); // no stop buttons: scenes never stop your drums
+  assert.ok(song.tracks[1].clipSlots.every(c => c.hasStop === true));
   const lead = song.tracks[1].clipSlots[0].clip; assert.equal(lead.region.end, 32);
   assert.deepEqual(lead.notes.map(n => [n.startTime, n.duration]), [[0, 0.5], [0.5, 0.5]]);
   assert.equal(song.tracks[3].clipSlots[0].clip.notes[0].startTime, 1.5);
@@ -168,4 +169,93 @@ test('italo octave bass, bossa anticipation, arp follows the chords', () => {
   const arp = genLead(f, { pattern: 'arp', density: 100, seed: 2 });
   for (const n of arp) assert.ok(chordPcs(f, Math.floor(n.s / 16)).includes(n.p % 12));
   assert.equal(arp.length, 8 * 16);
+});
+
+import { makeVariations, renderPart, renderAll, VARIATIONS, siblingSeed } from '../src/punch/variations.js';
+
+const settings = (o = {}) => ({ key: 9, scale: 'minor', prog: 'i VI III VII', per: 1, bars: 8, ext: 3, ending: { type: 'off', every: 4, parts: { lead: true, pad: true, bass: true } }, chaos: { mutate: 0, ratchet: 0, scatter: 0, glitch: 0, seed: 5, parts: { lead: true, pad: true, bass: true } },
+  parts: { bass: { pattern: 'donk', density: 40, movement: 25, octave: 1, seed: 11 }, pad: { pattern: 'push', density: 40, movement: 25, octave: 3, seed: 12 }, lead: { pattern: 'motif', density: 50, movement: 40, octave: 4, seed: 13 } }, ...o });
+
+test('renderPart = generator → ending → chaos, same as the app did; renderAll feeds the lead to a unison bass', () => {
+  const st = settings({ ending: { type: 'drop', every: 4, parts: { lead: true, pad: false, bass: true } } });
+  const f = frame(st);
+  const expect = applyEnding(f, 'lead', genLead(f, { pattern: 'motif', density: 50, movement: 40, octave: 4, seed: 13 }), st.ending, 13);
+  assert.deepEqual(renderPart(st, 'lead'), expect);
+  assert.deepEqual(renderPart(st, 'pad'), genPad(f, { pattern: 'push', density: 40, movement: 25, octave: 3, seed: 12 })); // pad not in the ending's parts
+  assert.deepEqual(renderPart(st, 'lead', [], { seed: 99 }), applyEnding(f, 'lead', genLead(f, { pattern: 'motif', density: 50, movement: 40, octave: 4, seed: 99 }), st.ending, 99));
+  const metal = settings({ scale: 'phrygian', prog: 'i bII', per: 2, ext: 5, parts: { bass: { pattern: 'unison', octave: 1, seed: 9 }, pad: { pattern: 'long', octave: 3, seed: 9 }, lead: { pattern: 'palm', density: 55, movement: 45, octave: 2, seed: 9 } } });
+  const all = renderAll(metal); assert.deepEqual(new Set(all.bass.map(n => n.s)), new Set(all.lead.map(n => n.s)));
+});
+
+test('variations: six of them, deterministic, inside the loop and MIDI range, every part present', () => {
+  const st = settings(); const notes = renderAll(st);
+  const a = makeVariations(st, notes), b = makeVariations(st, notes);
+  assert.deepEqual(a.map(v => v.id), VARIATIONS.map(v => v.id)); assert.equal(a.length, 6);
+  assert.deepEqual(a, b);
+  for (const v of a) for (const k of PARTS) { assert.ok(v.notes[k].length > 0, `${v.id} ${k} empty`); for (const n of v.notes[k]) assert.ok(n.s >= 0 && n.d >= 1 && n.s + n.d <= 128 && n.p >= 0 && n.p <= 127 && n.v >= 1 && n.v <= 127, `${v.id} ${k} out of range`); }
+  for (const g of ['techno', 'trap', 'death', 'bossanova', 'italodisco']) { // a few genres end to end, 8 and 16 bars
+    const G = GENRES[g]; for (const bars of [8, 16]) {
+      const s = settings({ scale: G.scale, prog: G.prog, per: G.per, ext: G.ext, bars, parts: { bass: { pattern: G.bass, density: G.density, movement: G.movement, octave: G.bassOct ?? 1, seed: 3 }, pad: { pattern: G.pad, density: G.density, movement: G.movement, octave: 3, seed: 4 }, lead: { pattern: G.lead, density: G.density, movement: G.movement, octave: G.leadOct ?? 4, seed: 5 } } });
+      for (const v of makeVariations(s, renderAll(s))) for (const k of PARTS) for (const n of v.notes[k]) assert.ok(n.s + n.d <= bars * STEPS && n.p >= 0 && n.p <= 127, `${g} ${bars} ${v.id} ${k}`);
+    }
+  }
+});
+
+test('variations: intro, fill, alt A, alt B, thin and peak each do what they say', () => {
+  const st = settings(); const notes = renderAll(st); const by = Object.fromEntries(makeVariations(st, notes).map(v => [v.id, v.notes]));
+  const half = 64, rhythm = (ns) => ns.map(n => `${n.s}:${n.d}`).join(' '); const f = frame(st);
+  // intro: no lead before the half, bass = the root of every bar held (a gap before the downbeat), the pad split per bar and swelling
+  assert.ok(by.intro.lead.every(n => n.s >= half)); assert.deepEqual(by.intro.lead.map(n => [n.s, n.p]), notes.lead.filter(n => n.s >= half).map(n => [n.s, n.p]));
+  const earlyBass = by.intro.bass.filter(n => n.s < half); assert.equal(earlyBass.length, 4);
+  earlyBass.forEach((n, b) => { assert.equal(n.s, b * 16); assert.equal(n.d, 15); assert.equal(n.p % 12, (9 + f.perBar[b].root) % 12); });
+  assert.deepEqual(by.intro.bass.filter(n => n.s >= half).map(n => [n.s, n.p]), notes.bass.filter(n => n.s >= half).map(n => [n.s, n.p]));
+  const earlyPad = by.intro.pad.filter(n => n.s < half); assert.ok(earlyPad.every(n => n.s % 16 + n.d <= 16)); // one piece per bar
+  const padBars = [...new Set(earlyPad.map(n => Math.floor(n.s / 16)))].sort(); assert.ok(padBars.length >= 3);
+  const vOf = (b) => Math.max(...earlyPad.filter(n => Math.floor(n.s / 16) === b).map(n => n.v)); assert.ok(vOf(padBars[0]) < vOf(padBars[padBars.length - 1]));
+  // fill: a run in the last beat of the phrase (every 8 bars), the phrase untouched before
+  assert.equal(by.fill.lead.filter(n => n.s >= 7 * 16 + 12).length, 4); assert.deepEqual(by.fill.lead.filter(n => n.s < 7 * 16), notes.lead.filter(n => n.s < 7 * 16));
+  const st16 = settings({ bars: 16 }); const n16 = renderAll(st16); const fill16 = makeVariations(st16, n16).find(v => v.id === 'fill').notes;
+  assert.equal(fill16.lead.filter(n => n.s >= 7 * 16 + 12 && n.s < 8 * 16).length, 4, 'a fill at bar 8 too'); assert.equal(fill16.lead.filter(n => n.s >= 15 * 16 + 12).length, 4);
+  // alt A: same rhythm, some other notes, downbeats on chord tones; pad = same rhythm, re-voiced, no duplicate notes
+  assert.equal(rhythm(by.altA.lead), rhythm(notes.lead)); assert.notDeepEqual(by.altA.lead.map(n => n.p), notes.lead.map(n => n.p));
+  for (const n of by.altA.lead) if (n.s % 16 === 0) assert.ok(chordPcs(f, n.s / 16).includes(n.p % 12));
+  assert.equal(rhythm(by.altA.pad), rhythm(notes.pad)); assert.notDeepEqual(by.altA.pad.map(n => n.p), notes.pad.map(n => n.p));
+  assert.equal(new Set(by.altA.pad.map(n => `${n.s}:${n.p}`)).size, by.altA.pad.length);
+  // alt B: sibling seeds, bass and pad move a bit more; a locked part keeps its line
+  assert.deepEqual(by.altB, renderAll(st, (k) => ({ seed: siblingSeed(st.parts[k].seed), ...(k === 'lead' ? {} : { movement: st.parts[k].movement + 15 }) })));
+  assert.notEqual(siblingSeed(13), 13); assert.ok(siblingSeed(999999) >= 1 && siblingSeed(999999) <= 999999);
+  const locked = settings(); locked.parts.pad.lock = true; const edited = { ...notes, pad: [{ p: 60, s: 0, d: 128, v: 50 }] };
+  const lockedB = makeVariations(locked, edited).find(v => v.id === 'altB').notes; assert.deepEqual(lockedB.pad, edited.pad); assert.deepEqual(lockedB.lead, by.altB.lead);
+  // thin: bass = one note every two bars an octave up, lead keeps its strong beats, pad untouched
+  assert.equal(by.thin.bass.length, 4); by.thin.bass.forEach((n, i) => { assert.ok(n.s >= i * 32 && n.s < (i + 1) * 32); const orig = notes.bass.find(m => m.s === n.s); assert.equal(n.p, orig.p + 12); });
+  assert.ok(by.thin.lead.length < notes.lead.length); for (const n of notes.lead) if (n.s % 8 === 0) assert.ok(by.thin.lead.some(m => m.s === n.s && m.p === n.p));
+  assert.deepEqual(by.thin.pad, notes.pad);
+  // peak: short notes become repeats, never fading below 80%; last bar of the lead an octave up; the pad louder
+  assert.ok(by.peak.bass.length >= notes.bass.length); for (const n of by.peak.bass) assert.ok(n.v >= 80);
+  const lastBar = notes.lead.filter(n => n.s >= 7 * 16); if (lastBar.length) assert.ok(by.peak.lead.filter(n => n.s >= 7 * 16).every(n => lastBar.some(m => m.p + 12 === n.p)));
+  assert.ok(by.peak.pad.every((n, i) => n.v > notes.pad[i].v));
+});
+
+test('variations respect the pattern: held subs stay held, the psy bass stays on one pitch, a riff keeps its chromatic accents, a unison bass follows every variation', () => {
+  const G = GENRES; const from = (g, bars = 8, seed = 3) => settings({ scale: G[g].scale, prog: G[g].prog, per: G[g].per, ext: G[g].ext, bars, parts: { bass: { pattern: G[g].bass, density: G[g].density, movement: G[g].movement, octave: G[g].bassOct ?? 1, seed }, pad: { pattern: G[g].pad, density: G[g].density, movement: G[g].movement, octave: 3, seed: seed + 1 }, lead: { pattern: G[g].lead, density: G[g].density, movement: G[g].movement, octave: G[g].leadOct ?? 4, seed: seed + 2 } } });
+  const vars = (st) => Object.fromEntries(makeVariations(st, renderAll(st)).map(v => [v.id, v.notes]));
+  // dnb: a held sub is never chopped by peak (no run of fading sixteenths), thin lifts it an octave, intro = a root per bar
+  for (const seed of [3, 7, 11]) { const st = from('dnb', 8, seed), main = renderAll(st), v = vars(st);
+    for (const n of main.bass) if (n.d >= 8) assert.ok(v.peak.bass.some(m => m.s === n.s && m.d === n.d), `held sub kept at ${n.s}`);
+    assert.ok(v.peak.bass.every(n => n.v >= 80)); assert.equal(v.intro.bass.filter(n => n.s < 64).length, 4); assert.ok(v.thin.bass.length <= 4 && v.thin.bass.every(n => n.p >= main.bass[0].p)); }
+  // psytrance: rolling bass stays on one pitch in alt A; peak fills the last bar
+  { const st = from('psytrance'), v = vars(st); assert.equal(new Set(v.altA.bass.map(n => n.p)).size, 1); assert.equal(v.peak.bass.filter(n => n.s >= 7 * 16).length, 16); }
+  // jump up: the pedal lead moves as a whole (one pitch, another chord tone); peak keeps the riff's glides
+  { const st = from('jumpup'), main = renderAll(st), v = vars(st); assert.equal(new Set(main.lead.map(n => n.p)).size, 1); assert.equal(new Set(v.altA.lead.map(n => n.p)).size, 1); assert.notEqual(v.altA.lead[0].p, main.lead[0].p);
+    assert.ok(v.peak.bass.filter(n => n.g).length >= main.bass.filter(n => n.g).length * 0.8); }
+  // death: palm accents stay inside the chromatic pool, root chugs stay; tremolo alt A keeps the sixteenths; unison bass follows every variation
+  for (const g of ['death', 'sludge', 'black']) for (const bars of [8, 16]) for (const seed of [3, 101]) { const st = from(g, bars, seed), main = renderAll(st), v = vars(st);
+    if (g === 'death') { const root = main.lead.map(n => n.p).sort((a, b) => main.lead.filter(x => x.p === a).length - main.lead.filter(x => x.p === b).length).pop(); const pool = new Set([root, ...[1, 6, 3, 7, 5, -1].map(i => root + i)]); for (const n of v.altA.lead) assert.ok(pool.has(n.p), `${g} alt A ${n.p} outside the riff pool`); }
+    if (g === 'black') { assert.equal(v.altA.lead.length, main.lead.length); assert.ok(v.altA.lead.every(n => n.d === 1)); assert.equal(v.thin.lead.length, main.lead.length / 2); }
+    if (st.parts.bass.pattern === 'unison') for (const id of ['intro', 'fill', 'altA', 'altB', 'thin', 'peak']) { const n = v[id]; const onsets = (ns) => new Set(ns.map(x => x.s));
+      const leadOn = onsets(n.lead), bassOn = onsets(n.bass); const half = bars * 8;
+      for (const s of bassOn) if (!(id === 'intro' && s < half)) assert.ok(leadOn.has(s), `${g} ${bars} ${seed} ${id}: bass alone at ${s}`);
+      for (const s of leadOn) assert.ok(bassOn.has(s), `${g} ${bars} ${seed} ${id}: lead alone at ${s}`); }
+    if (g === 'black') for (const grp of [v.altA.pad]) assert.equal(new Set(grp.map(n => `${n.s}:${n.p}`)).size, grp.length); // drone re-voicing never duplicates
+  }
 });

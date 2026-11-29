@@ -1,10 +1,11 @@
 import { Midi } from '../midi.js';
 import { MoveDevice, COLOR, nearestPaletteIndex } from 'movewire';
-import { GENRES, SCALES, PROGRESSIONS, PATTERNS, PARTS, GEN, KICKS, STEPS, NOTE_NAMES, frame, chordPcs, noteName } from './gen.js';
+import { GENRES, SCALES, PROGRESSIONS, PATTERNS, PARTS, KICKS, STEPS, NOTE_NAMES, frame, chordPcs, noteName } from './gen.js';
 import { writeMidi } from './smf.js';
 import { SOUNDS, defaultSound } from './sounds.js';
-import { ENDINGS, applyEnding, applyChaos } from './vary.js';
+import { ENDINGS } from './vary.js';
 import { buildSong, makeBundle, setFileName, MAX_TAKES } from './ablbundle.js';
+import { renderPart, makeVariations, VARIATIONS } from './variations.js';
 import { getTempo, setTempo, onTempo } from '../tempo.js';
 import { makeGauge } from '../gauge.js';
 
@@ -33,13 +34,14 @@ function fromGenre(id, prev) {
   return { name: prev?.name ?? 'Punchline 1', genre: id, key: prev?.key ?? 9, scale: g.scale, prog: g.prog, per: g.per, ext: g.ext, bars: prev?.bars ?? 8, swing: g.swing || 50, kick: prev?.kick ?? true,
     parts: { bass: part('bass', g.bass, g.bassOct ?? 1), pad: part('pad', g.pad, 3), lead: part('lead', g.lead, g.leadOct ?? 4) }, sel: prev?.sel ?? 'lead', bar: 0,
     ending: prev?.ending ?? { type: 'off', every: 4, parts: allParts(true) },
+    variations: prev?.variations ?? true, // every download: the phrase + its six variations
     // the genre brings its own amount of damage (abstract hip hop, lo-fi); the dice and part choices stay
     chaos: { mutate: 0, ratchet: 0, scatter: 0, glitch: 0, seed: prev?.chaos?.seed ?? newSeed(), parts: prev?.chaos?.parts ?? allParts(true), ...(g.chaos || {}) } };
 }
 /** Older saves: fill in what later versions added. */
 function migrate(s) {
   const d = fromGenre(s.genre, s); for (const k of PARTS) { s.parts[k].sound ??= defaultSound(k, s.parts[k].pattern); s.parts[k].solo ??= false; }
-  s.name ??= d.name; s.ending ??= d.ending; s.chaos ??= d.chaos; return s;
+  s.name ??= d.name; s.ending ??= d.ending; s.chaos ??= d.chaos; s.variations ??= d.variations; return s;
 }
 let st, notes = { bass: [], pad: [], lead: [] };
 // takes: frozen versions of the whole set ({ name, st, notes }); they become scenes on the Move. Not part of undo.
@@ -59,11 +61,7 @@ function doUndo() { const s = undo.pop(); if (!s) return; ({ st, notes } = JSON.
 
 function regen(part, { seed = false } = {}) {
   const P = st.parts[part]; if (seed) P.seed = newSeed();
-  const f = fr();
-  let line = GEN[part](f, { pattern: P.pattern, density: P.density, movement: P.movement, octave: P.octave, seed: P.seed, lead: notes.lead });
-  if (st.ending.parts[part]) line = applyEnding(f, part, line, st.ending, P.seed);
-  if (st.chaos.parts[part] && !(part === 'bass' && P.pattern === 'unison')) line = applyChaos(f, part, line, st.chaos, st.chaos.seed + PARTS.indexOf(part));
-  notes[part] = line;
+  notes[part] = renderPart(st, part, notes.lead);
   if (part === 'lead' && st.parts.bass.pattern === 'unison') regen('bass'); // the bass doubles the riff
 }
 /** Locked parts keep their seed when everything is rolled; they still follow key/progression changes. */
@@ -159,6 +157,8 @@ function syncUi() {
   $('genre').value = st.genre; $('key').value = st.key; $('scale').value = st.scale; $('prog').value = st.prog; segs.per.set(st.per); segs.ext.set(st.ext); segs.bars.set(st.bars);
   $('btn-play').textContent = playing ? '■' : '▶'; $('btn-play').classList.toggle('on', playing);
   $('bpm').value = tempo; $('swing').value = st.swing; $('kick').checked = st.kick;
+  $('variations').checked = !!st.variations; $('var-desc').classList.toggle('off', !st.variations);
+  $('btn-export').textContent = st.variations ? '⤓ .mid ×7' : '⤓ .mid'; $('btn-move').textContent = st.variations ? '⤓ Move Set ×7' : '⤓ Move Set';
   for (const k of PARTS) { const P = st.parts[k], ui = partUi[k]; ui.root.classList.toggle('sel', st.sel === k); ui.pattern.value = P.pattern; ui.g.density.set(P.density); ui.g.movement.set(P.movement); ui.g.octave.set(P.octave); ui.g.sound.set(P.sound); ui.g.sound.setLabel(SOUNDS[k][P.sound].name); ui.mute.classList.toggle('on', P.mute); ui.solo.classList.toggle('on', !!P.solo); ui.lock.classList.toggle('on', !!P.lock); ui.root.classList.toggle('locked', !!P.lock); ui.seed.textContent = `#${P.seed}`; ui.seed.title = 'Seed: same settings + same seed = same line'; }
   voiceFor(); why(); syncBoxes(); $('set-name').value = st.name;
 }
@@ -180,6 +180,9 @@ $('btn-undo').onclick = doUndo;
 $('btn-regen').onclick = () => { snapshot(true); regenAll({ seed: true }); syncUi(); refresh(); };
 $('btn-export').onclick = () => exportMidi();
 $('btn-move').onclick = () => exportMove();
+// variations: every download carries the phrase and its six variations
+$('variations').onchange = () => { st.variations = $('variations').checked; $('move-hint').hidden = true; syncUi(); refresh(); };
+$('var-list').replaceChildren(...VARIATIONS.flatMap((v, i) => { const s = document.createElement('span'); s.className = 'pl-var-name'; s.textContent = v.name; s.title = v.desc; return i ? [' · ', s] : [s]; }));
 
 // tempo is the shared master tempo
 function applyTempo(bpm, publish = true) { tempo = Math.min(240, Math.max(40, Math.round(bpm))); st.bpm = tempo; if (publish) setTempo(tempo, 'punch'); $('bpm').value = tempo; if (awake) T.getTransport().bpm.rampTo(tempo, 0.1); }
@@ -256,7 +259,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const sameNotes = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isDirty = () => activeTake == null || !takes[activeTake] || !sameNotes(takes[activeTake].notes, notes);
 function keepTake() {
-  if (takes.length >= MAX_TAKES) { flashTakes(`The Move has ${MAX_TAKES} scenes: delete a take first`); return; }
+  if (takes.length >= MAX_TAKES) { flashTakes(st.variations ? `${MAX_TAKES} takes at most: delete one first` : `The Move has ${MAX_TAKES} scenes: delete a take first`); return; }
   takes.push({ name: `take ${takes.length + 1}`, st: clone(st), notes: clone(notes) }); activeTake = takes.length - 1; refreshTakes(); save();
 }
 function updateTake() { if (activeTake == null) return keepTake(); takes[activeTake] = { ...takes[activeTake], st: clone(st), notes: clone(notes) }; refreshTakes(); save(); }
@@ -291,23 +294,31 @@ function refreshTakes() {
   $('btn-update').hidden = activeTake == null || !isDirty();
   if (activeTake != null) $('btn-update').textContent = `⤒ update ${takes[activeTake].name}`;
   const n = takes.length;
-  $('takes-note').textContent = !n ? 'Keep the versions you like. Each take becomes a scene on the Move (up to 8).' : `${n}/${MAX_TAKES} · on the Move: scene = take${isDirty() ? ' · what you hear now is not kept yet' : ''}`;
+  $('takes-note').textContent = st.variations
+    ? (!n ? 'Keep the versions you like and come back to them. With +6 variations on, a download is what you hear + its six.' : `${n}/${MAX_TAKES} · a download is what you hear + its six variations: click a take to load it first${isDirty() ? ' · what you hear now is not kept yet' : ''}`)
+    : (!n ? 'Keep the versions you like. Each take becomes a scene on the Move (up to 8).' : `${n}/${MAX_TAKES} · on the Move: scene = take${isDirty() ? ' · what you hear now is not kept yet' : ''}`);
 }
 $('btn-keep').onclick = keepTake;
 $('btn-update').onclick = updateTake;
 
 // ---------------- export ----------------
 const slug = (t) => (t || 'punchline').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'punchline';
+/** A phrase and, when variations are on, its six variations after it: [{ name, st, notes }]. */
+function withVariations(t, label) {
+  if (!st.variations) return [t];
+  return [{ ...t, name: label ? `${label} · main` : 'main' }, ...makeVariations(t.st, t.notes).map(v => ({ st: t.st, notes: v.notes, name: label ? `${label} · ${v.name}` : v.name }))];
+}
 function exportMidi(which = SHOWN) {
-  // with takes and a full export: every take one after the other, a marker at each (Live shows them as locators)
-  const all = which.length > 1 && takes.length; let markers = [];
-  const seq = all ? takes : [{ name: 'current', st, notes }];
+  // variations on: what you hear and its six, same as the Move Set. Off, with takes and a full export: every take one after
+  // the other. A marker at each (Live shows them as locators).
+  const all = !st.variations && which.length > 1 && takes.length; let markers = [];
+  const seq = all ? takes : withVariations({ name: 'current', st, notes });
   const parts = which.map(k => ({ name: LABEL[k], ch: CH[k], notes: [] }));
-  let off = 0; for (const t of seq) { if (all) markers.push({ s: off, text: t.name }); which.forEach((k, i) => parts[i].notes.push(...t.notes[k].map(n => ({ ...n, s: n.s + off })))); off += t.st.bars * STEPS; }
+  let off = 0; for (const t of seq) { if (seq.length > 1) markers.push({ s: off, text: t.name }); which.forEach((k, i) => parts[i].notes.push(...t.notes[k].map(n => ({ ...n, s: n.s + off })))); off += t.st.bars * STEPS; }
   const name = st.name || 'punchliner';
-  const bytes = writeMidi({ bpm: tempo, swing: st.swing, name, parts, markers });
+  const bytes = writeMidi({ bpm: tempo, swing: st.swing, name, parts, markers, endStep: off });
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
-  a.download = `${slug(st.name)}-${st.genre}-${keyNames[st.key].replace('#', 's')}-${tempo}bpm${which.length === 1 ? `-${which[0]}` : ''}.mid`;
+  a.download = `${slug(st.name)}-${st.genre}-${keyNames[st.key].replace('#', 's')}-${tempo}bpm${which.length === 1 ? `-${which[0]}` : ''}${st.variations ? '-x7' : ''}.mid`;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
@@ -317,11 +328,14 @@ let driftChain = null;
 async function exportMove() {
   try {
     driftChain ??= await (await fetch(new URL('./move-drift.json', import.meta.url))).json();
-    // takes → clip slots: take i is scene i on every track; without takes, what you hear now is scene 1
-    const seq = takes.length ? takes : [{ name: 'Scene 1', st, notes }];
+    // scenes: with variations on, what you hear now is scene 1 and its six variations are scenes 2–7 (the Move has 8);
+    // otherwise take i is scene i on every track (without takes, what you hear now is scene 1)
+    const here = activeTake != null && !isDirty() ? takes[activeTake].name : null;
+    const seq = st.variations ? withVariations({ name: here ?? 'main', st, notes }, here) : takes.length ? takes : [{ name: 'Scene 1', st, notes }];
     const parts = [null, ...SHOWN.map(k => ({ name: LABEL[k], color: MOVE_COLOR[k], clips: seq.map(t => ({ name: `${LABEL[k]} · ${t.name}`, bars: t.st.bars, notes: t.notes[k] })) }))]; // track 1 stays empty for drums
     const song = buildSong({ bpm: tempo, key: st.key, scale: st.scale, bars: st.bars, swing: st.swing, parts, scenes: seq.map(t => t.name) }, driftChain);
-    $('move-hint').dataset.takes = takes.length ? `${takes.length} take${takes.length > 1 ? 's' : ''} → scenes 1–${takes.length}.${isDirty() ? ' What you hear now is not a take, so it is not in the Set.' : ''}` : 'No takes kept: what you hear now is scene 1.';
+    $('move-hint').dataset.takes = st.variations ? `Scene 1 = ${here ? `the take "${here}"` : 'what you hear now'}, scenes 2–7 = its variations (${VARIATIONS.map(v => v.name).join(', ')}); the 8th scene button stays empty for your own clip.${takes.length > (here ? 1 : 0) ? ` Your other take${takes.length > 2 ? 's are' : ' is'} not in this Set: load one and download again for its own Set.` : ''}`
+      : takes.length ? `${takes.length} take${takes.length > 1 ? 's' : ''} → scenes 1–${takes.length}.${isDirty() ? ' What you hear now is not a take, so it is not in the Set.' : ''}` : 'No takes kept: what you hear now is scene 1.';
     download(makeBundle(song), setFileName(st.name), 'application/zip');
     $('move-hint').hidden = false; $('move-takes').textContent = $('move-hint').dataset.takes;
   } catch (e) { $('move-hint').hidden = false; $('move-hint').textContent = `Could not build the Move Set: ${e.message}`; }

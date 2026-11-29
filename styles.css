@@ -378,6 +378,9 @@ body:has(#cv) .drawer, body:has(#cv) .bar { backdrop-filter: none; background: r
 .gauges.four { grid-template-columns: repeat(4, 1fr); }
 .pl-sound .g-label { color: var(--star-white); font-weight: 600; white-space: nowrap; }
 @media (max-width: 1100px) { .pl-boxes { grid-template-columns: 1fr; } }
+.pl-vars { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.pl-vars .switch { font-size: 12px; } .pl-var-desc.off { opacity: .45; text-decoration: line-through; }
+.pl-var-name { color: var(--fg); border-bottom: 1px dotted var(--hairline); cursor: help; }
 .pl-movehint { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--ok); background: rgba(94,234,212,.08); border: 1px solid rgba(94,234,212,.3); border-radius: 8px; padding: 6px 10px; }
 .pl-takesbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border: 1px solid var(--hairline-soft); border-radius: 12px; background: var(--panel); }
 .pl-takes { display: flex; gap: 6px; flex-wrap: wrap; }

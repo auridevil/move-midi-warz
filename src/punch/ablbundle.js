@@ -33,7 +33,8 @@ export function buildSong({ bpm, key = 0, scale = 'minor', bars = 8, swing = 50,
       return { isPlaying: i === 0, name: c.name ?? p.name, color: p.color, isEnabled: true, region: { start: 0, end: len, loop: { start: 0, end: len, isEnabled: true } }, grooveId: 1, stepEditorScrollPosition: 0, notes: clipNotes(c.notes, swing), envelopes: [] };
     };
     tracks.push({ kind: 'midi', name: p?.name ?? (t === 0 ? 'Drums' : ''), color: p?.color ?? 16, isSelected: t === 0,
-      clipSlots: Array.from({ length: SLOTS }, (_, i) => ({ hasStop: true, clip: clipAt(i) })),
+      // an empty track (kept for drums) has no stop buttons: launching a scene must not stop the clip you recorded there
+      clipSlots: Array.from({ length: SLOTS }, (_, i) => ({ hasStop: !!p, clip: clipAt(i) })),
       isArmed: false, isNoteRepeatOn: false, noteRepeatRate: '1/16', noteRepeatArpeggio: { style: 'chordRepeat' }, uiOctaveIndex: 4, midiInputMode: 'auto', midiOutputEndpoint: null,
       devices: structuredClone(devices), mixer: { pan: 0, 'solo-cue': false, speakerOn: true, volume: 0, sends: [] } });
   }

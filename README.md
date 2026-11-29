@@ -43,7 +43,7 @@ SysEx. The page performs Live's handshake and switches the Move to control mode;
 index.html                  launcher
 drums.html / src/drums/     finger drumming: exercises data, kit, drill engine (grader), page
 poly.html  / src/poly/      Orbits: lanes model, voices, kits, page
-punchliner.html / src/punch/ Punchliner: line generator, endings + chaos, preview sounds, .mid and Move Set (.ablbundle) writers
+punchliner.html / src/punch/ Punchliner: line generator, endings + chaos, variations, preview sounds, .mid and Move Set (.ablbundle) writers
 unassembler.html / src/unasm/ Unassembler: beat detection, glitch engine (stutters, slices, take-overs), demo loop, WAV recorder
 chaos.html / src/chaos/     Entropy Engine: stochastic field, Tone voices, page
 lights.html / src/games/    Lights Out (+ generative arp)
@@ -61,6 +61,18 @@ The Move driver is a separate package: **[movewire](https://github.com/auridevil
 **⤓ Move Set** downloads `<set name>.ablbundle` (track 1 empty for drums, lead, pad, bass as clips on tracks 2–4). Open
 [move.local](http://move.local) → Sets and drag it onto the list; the file name becomes the Set name. Move Manager
 has no API a web page can call (pairing cookie, no CORS), so it is a download + drag.
+**+6 variations** (on by default): every download carries the phrase as you hear it plus six variations of it, from
+`src/punch/variations.js`: *intro* (pad swelling in bar by bar, bass = the root of each bar held, lead in the second half),
+*fill* (every 8 bars the last beat runs back into the top), *alt A* (same rhythm, other notes: the melody moves to scale
+neighbours, a pedal to another chord tone, a riff swaps its chromatic accents, a tremolo moves its underlying melody, the pad
+is re-voiced), *alt B* (a sibling seed, bass and pad move a bit more, locked parts kept), *thin* (breakdown: bass down to one
+note every two bars an octave up, lead keeps its strong beats, pad stays) and *peak* (short notes become repeats, held subs
+stay held, a rolling bass fills its last bar, the lead's last bar gets its octave). The rules follow each part's pattern: a
+rolling psy bass stays on one pitch, a unison bass always follows the varied riff.
+With variations on, both downloads carry what you hear + its six (load a take first to get that take's): in the `.mid` one
+after the other with a marker at each, in the Move Set as scenes 1–7 (the 8th stays empty). Off, the `.mid` holds every take
+in a row and the Move Set one scene per take, as before. Track 1 (drums) has no stop buttons, so launching a scene never stops
+the drum clip you recorded there.
 Format facts from [MidiToMove](https://github.com/OnjLouis/MidiToMove) (MIT); `src/punch/move-drift.json`, the
 Analog Drift track chain, comes from a Move-saved Set in [extending-move](https://github.com/charlesvestal/extending-move) (MIT).
 
