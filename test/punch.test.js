@@ -112,7 +112,7 @@ test('sound library: 10 pads, a default for every pattern', () => {
   for (const part of PARTS) for (const p of Object.keys(PATTERNS[part])) assert.ok(defaultSound(part, p) >= 0);
 });
 
-import { buildSong, makeBundle, crc32, setFileName } from '../src/punch/ablbundle.js';
+import { buildSong, makeBundle, crc32, setFileName, zipStored as makeZip } from '../src/punch/ablbundle.js';
 import { readFileSync } from 'node:fs';
 
 test('Move Set: stored zip with Song.abl, 4 tracks × 8 slots, beats, no same-pitch overlaps', () => {
@@ -258,4 +258,14 @@ test('variations respect the pattern: held subs stay held, the psy bass stays on
       for (const s of leadOn) assert.ok(bassOn.has(s), `${g} ${bars} ${seed} ${id}: lead alone at ${s}`); }
     if (g === 'black') for (const grp of [v.altA.pad]) assert.equal(new Set(grp.map(n => `${n.s}:${n.p}`)).size, grp.length); // drone re-voicing never duplicates
   }
+});
+
+test('zip of several files: every entry listed in the central directory with its name and size', () => {
+  const { zipStored } = { zipStored: makeZip };
+  const files = [{ name: 'set/01-main.mid', data: Uint8Array.from([1, 2, 3]) }, { name: 'set/02-intro.mid', data: Uint8Array.from([4, 5]) }];
+  const z = zipStored(files); const dv = new DataView(z.buffer);
+  const eocd = z.length - 22; assert.equal(dv.getUint32(eocd, true), 0x06054b50); assert.equal(dv.getUint16(eocd + 10, true), 2);
+  let p = dv.getUint32(eocd + 16, true); const names = [];
+  for (let i = 0; i < 2; i++) { assert.equal(dv.getUint32(p, true), 0x02014b50); const size = dv.getUint32(p + 24, true), nl = dv.getUint16(p + 28, true); names.push([new TextDecoder().decode(z.slice(p + 46, p + 46 + nl)), size]); p += 46 + nl; }
+  assert.deepEqual(names, [['set/01-main.mid', 3], ['set/02-intro.mid', 2]]);
 });

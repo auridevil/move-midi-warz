@@ -69,9 +69,10 @@ is re-voiced), *alt B* (a sibling seed, bass and pad move a bit more, locked par
 note every two bars an octave up, lead keeps its strong beats, pad stays) and *peak* (short notes become repeats, held subs
 stay held, a rolling bass fills its last bar, the lead's last bar gets its octave). The rules follow each part's pattern: a
 rolling psy bass stays on one pitch, a unison bass always follows the varied riff.
-With variations on, both downloads carry what you hear + its six (load a take first to get that take's): in the `.mid` one
-after the other with a marker at each, in the Move Set as scenes 1–7 (the 8th stays empty). Off, the `.mid` holds every take
-in a row and the Move Set one scene per take, as before. Track 1 (drums) has no stop buttons, so launching a scene never stops
+With variations on, both downloads carry what you hear + its six (load a take first to get that take's): **⤓ .mid** is a zip
+of seven `.mid` files (`01-main.mid` … `07-peak.mid`, each the full loop length with lead, pad and bass tracks), the Move Set
+has them as scenes 1–7 (the 8th stays empty). Off, **⤓ .mid** is one `.mid` (a zip with one per take when takes are kept) and
+the Move Set one scene per take, as before. Track 1 (drums) has no stop buttons, so launching a scene never stops
 the drum clip you recorded there.
 Format facts from [MidiToMove](https://github.com/OnjLouis/MidiToMove) (MIT); `src/punch/move-drift.json`, the
 Analog Drift track chain, comes from a Move-saved Set in [extending-move](https://github.com/charlesvestal/extending-move) (MIT).

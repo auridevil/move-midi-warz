@@ -4,7 +4,7 @@ import { GENRES, SCALES, PROGRESSIONS, PATTERNS, PARTS, KICKS, STEPS, NOTE_NAMES
 import { writeMidi } from './smf.js';
 import { SOUNDS, defaultSound } from './sounds.js';
 import { ENDINGS } from './vary.js';
-import { buildSong, makeBundle, setFileName, MAX_TAKES } from './ablbundle.js';
+import { buildSong, makeBundle, setFileName, zipStored, MAX_TAKES } from './ablbundle.js';
 import { renderPart, makeVariations, VARIATIONS } from './variations.js';
 import { getTempo, setTempo, onTempo } from '../tempo.js';
 import { makeGauge } from '../gauge.js';
@@ -158,7 +158,7 @@ function syncUi() {
   $('btn-play').textContent = playing ? '■' : '▶'; $('btn-play').classList.toggle('on', playing);
   $('bpm').value = tempo; $('swing').value = st.swing; $('kick').checked = st.kick;
   $('variations').checked = !!st.variations; $('var-desc').classList.toggle('off', !st.variations);
-  $('btn-export').textContent = st.variations ? '⤓ .mid ×7' : '⤓ .mid'; $('btn-move').textContent = st.variations ? '⤓ Move Set ×7' : '⤓ Move Set';
+  $('btn-export').textContent = st.variations ? '⤓ 7 × .mid' : '⤓ .mid'; $('btn-move').textContent = st.variations ? '⤓ Move Set ×7' : '⤓ Move Set';
   for (const k of PARTS) { const P = st.parts[k], ui = partUi[k]; ui.root.classList.toggle('sel', st.sel === k); ui.pattern.value = P.pattern; ui.g.density.set(P.density); ui.g.movement.set(P.movement); ui.g.octave.set(P.octave); ui.g.sound.set(P.sound); ui.g.sound.setLabel(SOUNDS[k][P.sound].name); ui.mute.classList.toggle('on', P.mute); ui.solo.classList.toggle('on', !!P.solo); ui.lock.classList.toggle('on', !!P.lock); ui.root.classList.toggle('locked', !!P.lock); ui.seed.textContent = `#${P.seed}`; ui.seed.title = 'Seed: same settings + same seed = same line'; }
   voiceFor(); why(); syncBoxes(); $('set-name').value = st.name;
 }
@@ -181,7 +181,7 @@ $('btn-regen').onclick = () => { snapshot(true); regenAll({ seed: true }); syncU
 $('btn-export').onclick = () => exportMidi();
 $('btn-move').onclick = () => exportMove();
 // variations: every download carries the phrase and its six variations
-$('variations').onchange = () => { st.variations = $('variations').checked; $('move-hint').hidden = true; syncUi(); refresh(); };
+$('variations').onchange = () => { st.variations = $('variations').checked; $('move-hint').hidden = true; $('mid-hint').hidden = true; syncUi(); refresh(); };
 $('var-list').replaceChildren(...VARIATIONS.flatMap((v, i) => { const s = document.createElement('span'); s.className = 'pl-var-name'; s.textContent = v.name; s.title = v.desc; return i ? [' · ', s] : [s]; }));
 
 // tempo is the shared master tempo
@@ -308,18 +308,25 @@ function withVariations(t, label) {
   if (!st.variations) return [t];
   return [{ ...t, name: label ? `${label} · main` : 'main' }, ...makeVariations(t.st, t.notes).map(v => ({ st: t.st, notes: v.notes, name: label ? `${label} · ${v.name}` : v.name }))];
 }
+/** One .mid per phrase: [{ name: '01-main.mid', data }]. Every file is the full phrase length, so a DAW makes the clip the whole loop. */
+function midiFiles(seq, which) {
+  return seq.map((t, i) => {
+    const parts = which.map(k => ({ name: LABEL[k], ch: CH[k], notes: t.notes[k] }));
+    const data = writeMidi({ bpm: tempo, swing: st.swing, name: `${st.name || 'punchliner'} · ${t.name}`, parts, endStep: t.st.bars * STEPS });
+    return { name: `${seq.length > 1 ? `${String(i + 1).padStart(2, '0')}-` : ''}${slug(t.name)}.mid`, data };
+  });
+}
 function exportMidi(which = SHOWN) {
-  // variations on: what you hear and its six, same as the Move Set. Off, with takes and a full export: every take one after
-  // the other. A marker at each (Live shows them as locators).
-  const all = !st.variations && which.length > 1 && takes.length; let markers = [];
+  // variations on: what you hear and its six, same as the Move Set. Off, with takes and a full export: every take.
+  // More than one phrase → a zip with one .mid per phrase (a browser lets a click download one file).
+  const all = !st.variations && which.length > 1 && takes.length;
   const seq = all ? takes : withVariations({ name: 'current', st, notes });
-  const parts = which.map(k => ({ name: LABEL[k], ch: CH[k], notes: [] }));
-  let off = 0; for (const t of seq) { if (seq.length > 1) markers.push({ s: off, text: t.name }); which.forEach((k, i) => parts[i].notes.push(...t.notes[k].map(n => ({ ...n, s: n.s + off })))); off += t.st.bars * STEPS; }
-  const name = st.name || 'punchliner';
-  const bytes = writeMidi({ bpm: tempo, swing: st.swing, name, parts, markers, endStep: off });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
-  a.download = `${slug(st.name)}-${st.genre}-${keyNames[st.key].replace('#', 's')}-${tempo}bpm${which.length === 1 ? `-${which[0]}` : ''}${st.variations ? '-x7' : ''}.mid`;
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const files = midiFiles(seq, which);
+  const base = `${slug(st.name)}-${st.genre}-${keyNames[st.key].replace('#', 's')}-${tempo}bpm${which.length === 1 ? `-${which[0]}` : ''}`;
+  if (files.length === 1) { download(files[0].data, `${base}.mid`, 'audio/midi'); $('mid-hint').hidden = true; return; }
+  download(zipStored(files.map(f => ({ name: `${base}/${f.name}`, data: f.data }))), `${base}-${st.variations ? '7mid' : 'takes'}.zip`, 'application/zip');
+  $('mid-hint').textContent = `Downloaded a zip with ${files.length} .mid files, one per ${st.variations ? 'variation' : 'take'}: ${files.map(f => f.name.replace(/\.mid$/, '')).join(', ')}. Each is ${st.bars} bars${which.length > 1 ? ' with three tracks (lead, pad, bass)' : ''}: drag one onto a clip slot or a track.`;
+  $('mid-hint').hidden = false;
 }
 
 /** Download a Move Set named after the set: drag it onto the Sets list in Move Manager (move.local). */

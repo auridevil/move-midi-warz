@@ -42,13 +42,14 @@
           <button id="btn-play" class="pl-play" title="Play / stop (Space · Move: Play)">▶</button>
           <button id="btn-regen" class="primary" title="New seeds for all three parts (Move: Shift + Capture)">↻ Regenerate all</button>
           <button id="btn-undo" title="Undo (⌘Z · Move: Undo)">undo</button>
-          <button id="btn-export" title="One .mid with three tracks: lead, pad, bass. With variations on: the phrase then its six variations, a marker at each. With takes: every take in a row (Move: Record)">⤓ .mid</button>
+          <button id="btn-export" title="A .mid with three tracks: lead, pad, bass. With variations on: a zip with 7 .mid files, the phrase and its six variations. With variations off and takes kept: a zip with one .mid per take (Move: Record)">⤓ .mid</button>
           <button id="btn-move" title="A Move Set named like this set: track 1 left empty for drums, lead, pad and bass on tracks 2–4. With variations on: scene 1 = the phrase, scenes 2–7 = its variations; otherwise one scene per take">⤓ Move Set</button>
         </div>
         <div class="pl-vars">
-          <label class="switch" title="Every .mid and Move Set carries the phrase as you hear it plus six variations of it, one after the other: markers in the .mid, scenes on the Move"><input id="variations" type="checkbox" checked /> <span>+6 variations</span></label>
+          <label class="switch" title="Every download carries the phrase as you hear it plus six variations of it: a zip of 7 .mid files, or scenes 1–7 on the Move"><input id="variations" type="checkbox" checked /> <span>+6 variations</span></label>
           <span id="var-desc" class="pl-var-desc">on every download: <span class="pl-var-name" title="The phrase as you hear it, hand edits included">main</span> · <span id="var-list"></span></span>
         </div>
+        <p id="mid-hint" class="pl-movehint" hidden></p>
         <p id="move-hint" class="pl-movehint" hidden>Downloaded. Open <a href="http://move.local" target="_blank" rel="noopener">move.local</a> → <b>Sets</b> and drag the <b>.ablbundle</b> onto the list (or Upload). The Set appears on the Move with this name. Track 1 is empty for your drums (load a kit there); lead, pad and bass are on tracks 2–4 with Analog Drift, pick sounds on the Move. <span id="move-takes"></span></p>
       </div>
       <div class="pl-song-opts">
