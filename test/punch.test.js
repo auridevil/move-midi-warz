@@ -269,3 +269,20 @@ test('zip of several files: every entry listed in the central directory with its
   for (let i = 0; i < 2; i++) { assert.equal(dv.getUint32(p, true), 0x02014b50); const size = dv.getUint32(p + 24, true), nl = dv.getUint16(p + 28, true); names.push([new TextDecoder().decode(z.slice(p + 46, p + 46 + nl)), size]); p += 46 + nl; }
   assert.deepEqual(names, [['set/01-main.mid', 3], ['set/02-intro.mid', 2]]);
 });
+
+test('ambient: seven versions, no kick guide, one chord every four bars; drift = few long chord-tone notes', async () => {
+  const { KICKS } = await import('../src/punch/gen.js');
+  const ids = ['ambient', 'ambientpiano', 'darkambient', 'drone', 'spaceambient', 'ambientdub', 'dubtechno'];
+  for (const id of ids) { const g = GENRES[id]; assert.ok(g, id); assert.equal(g.per, 4, `${id} per`); assert.ok(g.bpm <= 120, `${id} bpm`); }
+  assert.deepEqual(KICKS.none, { kick: [], snare: [] });
+  assert.ok(ids.filter(id => GENRES[id].kick === 'none').length >= 5);
+  for (const seed of [1, 2, 3, 7, 11]) for (const bars of [8, 16]) {
+    const f = frame({ key: 2, scale: 'dorian', prog: 'i7 iv7', per: 4, bars, ext: 9 });
+    const l = genLead(f, { pattern: 'drift', density: 20, movement: 30, octave: 5, seed });
+    const perPhrase = l.filter(n => n.s < 64).length; assert.ok(perPhrase >= 2 && perPhrase <= 4, `seed ${seed}: ${perPhrase} notes in four bars`);
+    for (const n of l) { assert.ok(n.d >= 4, `seed ${seed}: short note`); assert.ok(n.s % 8 === 0); if (n.s % 16 === 0) assert.ok(chordPcs(f, n.s / 16).includes(n.p % 12), `seed ${seed}: downbeat ${n.p} not a chord tone`); }
+    for (let i = 1; i < l.length; i++) assert.ok(l[i - 1].s + l[i - 1].d <= l[i].s, 'drift notes never overlap');
+  }
+  const dense = genLead(frame({ key: 2, scale: 'minor', prog: 'i', per: 4, bars: 8, ext: 5 }), { pattern: 'drift', density: 100, seed: 4 });
+  assert.equal(dense.filter(n => n.s < 64).length, 4);
+});

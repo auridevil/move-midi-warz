@@ -83,6 +83,7 @@ export const LEAD_PATTERNS = {
   palm: 'Palm-muted riff (death): rhythm first, chugs on the root, chromatic accents in a narrow range. Riff B = same rhythm, new pitches.',
   tremolo: 'Tremolo (black): a slow stepwise melody inside a fifth, played as continuous sixteenths. Eight bars before it repeats.',
   chop: 'Chop (footwork): a half-bar fragment looped, notes grouped in threes against the four.',
+  drift: 'Drift (ambient): two to four long notes in four bars, chord tones, wide and slow. The silence between them is the melody.',
 };
 
 // Genre presets: defaults drawn from each genre's rules (tempo, progression, bass engine, pad rhythm, lead).
@@ -117,6 +118,14 @@ export const GENRES = {
   ambientblack: { name: 'Ambient black metal', bpm: 100, scale: 'minor', prog: 'i VI III VII', per: 2, ext: 3, bass: 'sub', pad: 'long', lead: 'tremolo', kick: 'broken', swing: 0, density: 50, movement: 30, leadOct: 4 },
   death: { name: 'Death metal', bpm: 180, scale: 'phrygian', prog: 'i bII', per: 2, ext: 5, bass: 'unison', pad: 'long', lead: 'palm', kick: 'double', swing: 0, density: 55, movement: 45, leadOct: 2, bassOct: 1, mute: ['pad'] },
   black: { name: 'Black metal', bpm: 180, scale: 'phrygian', prog: 'i bII', per: 2, ext: 5, bass: 'sub', pad: 'drone', lead: 'tremolo', kick: 'blast', swing: 0, density: 50, movement: 25, leadOct: 4 },
+  // ambient: no kick guide, one chord every four bars, long notes; the versions differ in colour and motion
+  ambient: { name: 'Ambient', bpm: 62, scale: 'dorian', prog: 'i7 iv7', per: 4, ext: 9, bass: 'sub', pad: 'long', lead: 'drift', kick: 'none', swing: 0, density: 20, movement: 30, leadOct: 5, sounds: { bass: 'sub', pad: 'shimmer', lead: 'bell' } },
+  ambientpiano: { name: 'Ambient piano', bpm: 72, scale: 'major', prog: 'I IV', per: 4, ext: 7, bass: 'sub', pad: 'long', lead: 'motif', kick: 'none', swing: 0, density: 15, movement: 40, leadOct: 5, sounds: { bass: 'sub', pad: 'e-piano', lead: 'pluck' } },
+  darkambient: { name: 'Dark ambient', bpm: 50, scale: 'phrygian', prog: 'i bII', per: 4, ext: 3, bass: 'sub', pad: 'drone', lead: 'drift', kick: 'none', swing: 0, density: 10, movement: 15, leadOct: 3, sounds: { bass: 'sub', pad: 'dark drone', lead: 'flute' }, chaos: { scatter: 10 } },
+  drone: { name: 'Drone', bpm: 44, scale: 'minor', prog: 'i', per: 4, ext: 5, bass: 'sub', pad: 'drone', lead: 'drift', kick: 'none', swing: 0, density: 0, movement: 10, leadOct: 4, sounds: { bass: 'sub', pad: 'dark drone', lead: 'flute' } },
+  spaceambient: { name: 'Space ambient (Berlin school)', bpm: 96, scale: 'minor', prog: 'i VI', per: 4, ext: 7, bass: 'sub', pad: 'long', lead: 'arp', kick: 'none', swing: 0, density: 45, movement: 20, leadOct: 4, sounds: { bass: 'sub', pad: 'strings', lead: 'pluck' } },
+  ambientdub: { name: 'Ambient dub', bpm: 70, scale: 'minor', prog: 'i iv', per: 4, ext: 9, bass: 'dub', pad: 'long', lead: 'bells', kick: 'onedrop', swing: 54, density: 25, movement: 35, leadOct: 5, sounds: { bass: 'sub', pad: 'glass', lead: 'bell' }, chaos: { scatter: 15 } },
+  dubtechno: { name: 'Ambient techno (dub techno)', bpm: 118, scale: 'minor', prog: 'i7 iv7', per: 4, ext: 9, bass: 'sub', pad: 'stabs', lead: 'pedal', kick: 'four', swing: 54, density: 30, movement: 15, leadOct: 5, sounds: { bass: 'sub', pad: 'stab', lead: 'bell' }, chaos: { scatter: 20 } },
 };
 
 // Kick guide for listening (steps in one bar); it is not exported.
@@ -132,6 +141,7 @@ export const KICKS = {
   bossa: { kick: [0, 6, 8, 14], snare: [3, 6, 10, 12] },
   double: { kick: [...Array(16).keys()], snare: [4, 12] },
   blast: { kick: [0, 2, 4, 6, 8, 10, 12, 14], snare: [1, 3, 5, 7, 9, 11, 13, 15] },
+  none: { kick: [], snare: [] },
 };
 
 /** Seeded PRNG (mulberry32). */
@@ -379,6 +389,7 @@ export function genLead(f, { pattern = 'motif', density = 40, movement = 30, oct
   const phraseBars = { acid: 1, bells: 2, riff: 2, palm: 4, tremolo: 8, chop: 1 }[pattern] ?? Math.min(4, f.bars);
   let phrase;
   if (pattern === 'acid') phrase = acidPhrase(f, r, D, M, center);
+  else if (pattern === 'drift') phrase = driftPhrase(f, r, D, M, center, phraseBars);
   else if (pattern === 'riff') phrase = riffPhrase(f, r, D, M, center);
   else if (pattern === 'palm') phrase = palmPhrase(f, r, D, M, center);
   else if (pattern === 'tremolo') phrase = tremoloPhrase(f, r, D, M, center);
@@ -473,6 +484,7 @@ function acidPhrase(f, r, D, M, center) {
     const p = r.chance(0.5 - M * 0.3) ? four[0] : r.pick(four);
     out.push({ p, s, d: 1, v: clampV(r.chance(0.3) ? 118 : 84), g: r.chance(0.15 + M * 0.2), strong: false });
   }
+  if (!out.length) out.push({ p: four[0], s: 0, d: 1, v: 100, g: false, strong: false }); // at zero density: the root on the one
   return out;
 }
 
@@ -525,6 +537,21 @@ function arpPhrase(f, r, D, M, center) {
       out.push({ p: seq[(bar * STEPS + s) % seq.length], s: bar * STEPS + s, d: 1, v: clampV(s % 4 === 0 ? 104 : 80 + r.int(-6, 6)), strong: false });
     }
   }
+  return out;
+}
+/** Ambient: two to four long notes in the phrase, on chord tones, starting on a bar or a half bar, held until just before the
+ *  next one. Movement widens the intervals (a step, a fourth, an octave); the first note sits above the centre. */
+function driftPhrase(f, r, D, M, center, bars) {
+  const span = bars * STEPS; const count = Math.min(4, 2 + Math.round(D * 2));
+  const slots = []; for (let s = 8; s < span - 8; s += 8) slots.push(s);
+  const on = [0, ...pickSorted(r, slots, count - 1)];
+  let prev = nearest(notesIn(chordPcs(f, 0), center - 2, center + 9), center + 4); const out = [];
+  on.forEach((s, i) => {
+    const bar = Math.floor(s / STEPS); const ct = notesIn(chordPcs(f, bar), center - 7, center + 14);
+    let p = prev;
+    if (i > 0) { const leap = r.weighted([2, 5, 7, 12], [3 - M * 2, 2, 1 + M, M * 1.5]) * (r.chance(0.5) ? 1 : -1); p = nearest(ct.filter(q => q !== prev), prev + leap); }
+    const next = on[i + 1] ?? span; out.push({ p, s, d: Math.max(4, next - s - r.pick([2, 4])), v: clampV(i === 0 ? 84 : 72 + r.int(-8, 8)), strong: s % STEPS === 0 }); prev = p;
+  });
   return out;
 }
 /** Footwork: a half-bar fragment, notes every three steps, looped. Two or three pitches, never transposed. */

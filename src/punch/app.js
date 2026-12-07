@@ -129,6 +129,7 @@ const FAMILIES = [
   ['Hip hop, dub, slow', ['hiphop', 'westcoast', 'lofi', 'abstract', 'triphop', 'dub']],
   ['Broken beat, bass music', ['garage', 'dubstep', 'trap', 'footwork', 'jungle', 'dnb', 'jumpup', 'neuro']],
   ['Latin & Brazil', ['cumbia', 'bossanova']],
+  ['Ambient', ['ambient', 'ambientpiano', 'darkambient', 'drone', 'spaceambient', 'ambientdub', 'dubtechno']],
   ['Metal', ['sludge', 'ambientblack', 'death', 'black']],
 ];
 { const listed = new Set(FAMILIES.flatMap(([, ids]) => ids)); const rest = Object.keys(GENRES).filter(id => !listed.has(id)); if (rest.length) FAMILIES.push(['Other', rest]); }

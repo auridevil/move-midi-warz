@@ -50,6 +50,6 @@ const BY_PATTERN = { sub: 'sub', dub: 'sub', garage: 'sub', halftime: 'sub', '80
   drone: 'dark drone', stabs: 'stab', push: 'e-piano', long: 'warm saw',
   octave: 'saw mono', bossa: 'pluck', gfunk: 'saw mono', arp: 'square',
   roots: 'sub', boom: 'fm', jumpup: 'fm', cumbia: 'pluck', skank: 'organ', offbeat: 'stab',
-  bells: 'bell', acid: 'acid', anthem: 'supersaw', riff: 'guitar', palm: 'guitar', tremolo: 'guitar', chop: 'pluck', pedal: 'pluck', motif: 'square' };
+  bells: 'bell', acid: 'acid', anthem: 'supersaw', riff: 'guitar', palm: 'guitar', tremolo: 'guitar', chop: 'pluck', pedal: 'pluck', motif: 'square', drift: 'flute' };
 /** Default sound index for a part playing a pattern. */
 export const defaultSound = (part, pattern, prefer) => { const i = SOUNDS[part].findIndex(s => s.name === prefer); return i >= 0 ? i : Math.max(0, SOUNDS[part].findIndex(s => s.name === BY_PATTERN[pattern])); };
