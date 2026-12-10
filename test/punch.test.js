@@ -286,3 +286,18 @@ test('ambient: seven versions, no kick guide, one chord every four bars; drift =
   const dense = genLead(frame({ key: 2, scale: 'minor', prog: 'i', per: 4, bars: 8, ext: 5 }), { pattern: 'drift', density: 100, seed: 4 });
   assert.equal(dense.filter(n => n.s < 64).length, 4);
 });
+
+test('metal additions: dungeon synth, keller and medieval have no blast; raw black is unison power chords on a blast; the tabor marches', async () => {
+  const { KICKS } = await import('../src/punch/gen.js');
+  for (const id of ['dungeonsynth', 'keller', 'medieval', 'rawblack']) assert.ok(GENRES[id], id);
+  assert.equal(GENRES.dungeonsynth.kick, 'none'); assert.equal(GENRES.keller.kick, 'none'); assert.equal(GENRES.medieval.kick, 'tabor');
+  assert.deepEqual(KICKS.tabor.kick, [0, 6, 8]);
+  const g = GENRES.rawblack; assert.equal(g.kick, 'blast'); assert.equal(g.ext, 5); assert.equal(g.bass, 'unison'); assert.ok(g.bpm >= 190);
+  const f = frame({ key: 4, scale: g.scale, prog: g.prog, per: g.per, bars: 8, ext: g.ext });
+  const riff = genLead(f, { pattern: g.lead, density: g.density, movement: g.movement, octave: g.leadOct, seed: 5 });
+  const bass = genBass(f, { pattern: 'unison', octave: g.bassOct, seed: 5, lead: riff });
+  assert.equal(riff.length, 128); assert.deepEqual(new Set(bass.map(n => n.s)), new Set(riff.map(n => n.s)));
+  const m = GENRES.medieval; const fm = frame({ key: 2, scale: m.scale, prog: m.prog, per: m.per, bars: 8, ext: m.ext });
+  const melody = genLead(fm, { pattern: m.lead, density: m.density, movement: m.movement, octave: m.leadOct, seed: 2 });
+  assert.ok(fm.scale.includes(9), 'dorian has the raised sixth'); for (const n of melody) assert.ok(n.p >= 60, 'medieval melody sits high');
+});

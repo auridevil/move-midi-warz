@@ -126,6 +126,11 @@ export const GENRES = {
   spaceambient: { name: 'Space ambient (Berlin school)', bpm: 96, scale: 'minor', prog: 'i VI', per: 4, ext: 7, bass: 'sub', pad: 'long', lead: 'arp', kick: 'none', swing: 0, density: 45, movement: 20, leadOct: 4, sounds: { bass: 'sub', pad: 'strings', lead: 'pluck' } },
   ambientdub: { name: 'Ambient dub', bpm: 70, scale: 'minor', prog: 'i iv', per: 4, ext: 9, bass: 'dub', pad: 'long', lead: 'bells', kick: 'onedrop', swing: 54, density: 25, movement: 35, leadOct: 5, sounds: { bass: 'sub', pad: 'glass', lead: 'bell' }, chaos: { scatter: 15 } },
   dubtechno: { name: 'Ambient techno (dub techno)', bpm: 118, scale: 'minor', prog: 'i7 iv7', per: 4, ext: 9, bass: 'sub', pad: 'stabs', lead: 'pedal', kick: 'four', swing: 54, density: 30, movement: 15, leadOct: 5, sounds: { bass: 'sub', pad: 'stab', lead: 'bell' }, chaos: { scatter: 20 } },
+  // the dark side of the castle: dungeon synth and its kin (no kick), raw black metal (blast, everything in unison)
+  dungeonsynth: { name: 'Dungeon synth', bpm: 80, scale: 'minor', prog: 'i VI VII i', per: 2, ext: 3, bass: 'sub', pad: 'long', lead: 'motif', kick: 'none', swing: 0, density: 35, movement: 35, leadOct: 5, sounds: { bass: 'sub', pad: 'choir', lead: 'flute' } },
+  keller: { name: 'Keller (cellar synth)', bpm: 58, scale: 'minor', prog: 'i iv', per: 4, ext: 3, bass: 'sub', pad: 'drone', lead: 'drift', kick: 'none', swing: 0, density: 15, movement: 20, leadOct: 4, sounds: { bass: 'sub', pad: 'organ', lead: 'bell' }, chaos: { scatter: 20, mutate: 5 } },
+  medieval: { name: 'Medieval', bpm: 110, scale: 'dorian', prog: 'i VII', per: 2, ext: 3, bass: 'sub', pad: 'drone', lead: 'motif', kick: 'tabor', swing: 0, density: 55, movement: 45, leadOct: 5, sounds: { bass: 'sub', pad: 'organ', lead: 'flute' } },
+  rawblack: { name: 'Raw black metal', bpm: 200, scale: 'minor', prog: 'i VI VII i', per: 2, ext: 5, bass: 'unison', pad: 'drone', lead: 'tremolo', kick: 'blast', swing: 0, density: 60, movement: 30, leadOct: 4, bassOct: 2, sounds: { bass: 'fuzz', pad: 'dark drone', lead: 'guitar' }, chaos: { scatter: 8, mutate: 6 }, mute: ['pad'] },
 };
 
 // Kick guide for listening (steps in one bar); it is not exported.
@@ -142,6 +147,7 @@ export const KICKS = {
   double: { kick: [...Array(16).keys()], snare: [4, 12] },
   blast: { kick: [0, 2, 4, 6, 8, 10, 12, 14], snare: [1, 3, 5, 7, 9, 11, 13, 15] },
   none: { kick: [], snare: [] },
+  tabor: { kick: [0, 6, 8], snare: [12, 14] }, // the pipe-and-tabor march: one, the "and" of two, three; taps at the end
 };
 
 /** Seeded PRNG (mulberry32). */

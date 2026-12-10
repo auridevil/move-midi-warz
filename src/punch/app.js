@@ -130,7 +130,7 @@ const FAMILIES = [
   ['Broken beat, bass music', ['garage', 'dubstep', 'trap', 'footwork', 'jungle', 'dnb', 'jumpup', 'neuro']],
   ['Latin & Brazil', ['cumbia', 'bossanova']],
   ['Ambient', ['ambient', 'ambientpiano', 'darkambient', 'drone', 'spaceambient', 'ambientdub', 'dubtechno']],
-  ['Metal', ['sludge', 'ambientblack', 'death', 'black']],
+  ['Metal', ['sludge', 'ambientblack', 'death', 'black', 'rawblack', 'dungeonsynth', 'keller', 'medieval']],
 ];
 { const listed = new Set(FAMILIES.flatMap(([, ids]) => ids)); const rest = Object.keys(GENRES).filter(id => !listed.has(id)); if (rest.length) FAMILIES.push(['Other', rest]); }
 $('genre').replaceChildren(...FAMILIES.map(([label, ids]) => { const og = document.createElement('optgroup'); og.label = label; og.append(...ids.filter(id => GENRES[id]).map(id => new Option(`${GENRES[id].name} · ${GENRES[id].bpm}`, id))); return og; }));
